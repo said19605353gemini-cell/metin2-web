@@ -110,12 +110,44 @@ export class AssetLoader {
     }
   }
 
-  private async loadAnimClip(url: string): Promise<THREE.AnimationClip | null> {
+  private async loadAnimClip(url: string, baseRootQuat: THREE.Quaternion): Promise<THREE.AnimationClip | null> {
     const fbx = await this.loadFbx(url);
     if (!fbx || !fbx.animations || fbx.animations.length === 0) return null;
     const clip = fbx.animations[0].clone();
-    // Strip root position track so animation stays anchored at character position
-    clip.tracks = clip.tracks.filter((tr) => !tr.name.endsWith('.position') || !tr.name.toLowerCase().includes('bip01.position'));
+    const qFix = baseRootQuat.clone().invert().multiply(fbx.quaternion);
+    const needsRootFix = Math.abs(qFix.w) < 0.999;
+
+    for (const tr of clip.tracks) {
+      if (needsRootFix && tr.name === 'Bip01.quaternion') {
+        const q = new THREE.Quaternion();
+        for (let i = 0; i < tr.values.length; i += 4) {
+          q.set(tr.values[i], tr.values[i + 1], tr.values[i + 2], tr.values[i + 3]).premultiply(qFix);
+          tr.values[i] = q.x;
+          tr.values[i + 1] = q.y;
+          tr.values[i + 2] = q.z;
+          tr.values[i + 3] = q.w;
+        }
+      } else if (tr.name === 'Bip01.position') {
+        if (needsRootFix) {
+          const v = new THREE.Vector3();
+          for (let i = 0; i < tr.values.length; i += 3) {
+            v.set(tr.values[i], tr.values[i + 1], tr.values[i + 2]).applyQuaternion(qFix);
+            tr.values[i] = v.x;
+            tr.values[i + 1] = v.y;
+            tr.values[i + 2] = v.z;
+          }
+        }
+        // Keep vertical pelvis bounce (Z in Bip01 bone space) while locking horizontal root-motion drift
+        if (tr.values.length >= 3) {
+          const x0 = tr.values[0];
+          const y0 = tr.values[1];
+          for (let i = 0; i < tr.values.length; i += 3) {
+            tr.values[i] = x0;
+            tr.values[i + 1] = y0;
+          }
+        }
+      }
+    }
     return clip;
   }
 
@@ -133,11 +165,12 @@ export class AssetLoader {
 
         normalizeModelMaterials(baseModel);
         const scaleFactor = computeNormalizedScale(baseModel, 2.35);
+        const baseRootQuat = baseModel.quaternion.clone();
 
         const [idle, run, attack] = await Promise.all([
-          this.loadAnimClip(`${folder}/wait.fbx`),
-          this.loadAnimClip(`${folder}/run.fbx`),
-          this.loadAnimClip(`${folder}/combo1.fbx`)
+          this.loadAnimClip(`${folder}/wait.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/run.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/combo1.fbx`, baseRootQuat)
         ]);
 
         const rig: LoadedClassRig = {
@@ -189,11 +222,18 @@ export class AssetLoader {
         if (Number.isFinite(box.min.y)) {
           grp.position.y -= box.min.y;
         }
-        return grp;
+        // Wrap in a clean Y-up Group so rotating around Y never tilts Z-up FBX roots
+        const wrapper = new THREE.Group();
+        wrapper.add(grp);
+        return wrapper;
       };
 
-      if (sword) normalizeModelMaterials(sword);
-      const swordRaw = sword ? (SkeletonUtils.clone(sword) as THREE.Group) : null;
+      let swordRaw: THREE.Group | null = null;
+      if (sword) {
+        normalizeModelMaterials(sword);
+        swordRaw = new THREE.Group();
+        swordRaw.add(SkeletonUtils.clone(sword) as THREE.Group);
+      }
 
       this.buildings = {
         house: prepBuilding(house, 9.5),
