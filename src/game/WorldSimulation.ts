@@ -288,25 +288,8 @@ export class WorldSimulation {
     };
 
     if (this.mapId === 'jinno_village') {
-      for (let i = 0; i < 8; i++) {
-        const [x, z] = ringPoint(22, 42, i, 8);
-        this.spawnMob('wild_dog', x, z);
-      }
-      for (let i = 0; i < 6; i++) {
-        const [x, z] = ringPoint(26, 48, i, 6);
-        this.spawnMob('hungry_wolf', x, z);
-      }
-      for (let i = 0; i < 5; i++) {
-        const [x, z] = ringPoint(36, 56, i, 5);
-        this.spawnMob('alpha_wolf', x, z);
-      }
-      for (let i = 0; i < 4; i++) {
-        const [x, z] = ringPoint(42, 60, i, 4);
-        this.spawnMob('savage_archer', x, z);
-      }
-      this.spawnMob('metin_battle', -34, -32);
-      this.spawnMob('metin_battle', 36, -30);
-      this.spawnMob('metin_darkness', 0, -52);
+      // 1. Köy: Hayvan ve Metin yok, sadece oyuncular
+      return;
     } else if (this.mapId === 'valley') {
       for (let i = 0; i < 7; i++) {
         const [x, z] = ringPoint(22, 45, i, 7);
@@ -504,10 +487,12 @@ export class WorldSimulation {
 
   private canAttackPlayer(attacker: NetPlayerState, victim: NetPlayerState): boolean {
     if (attacker.id === victim.id || victim.hp <= 0) return false;
-    // Central safe plaza in village
-    if (this.mapId === 'jinno_village' && Math.hypot(victim.x, victim.z) < 13) return false;
     if (this.pvpMode === 'peace') return false;
-    if (this.pvpMode === 'empire') return attacker.empire !== victim.empire;
+    if (this.pvpMode === 'empire') {
+      // Protect inner respawn monument in empire war mode
+      if (this.mapId === 'jinno_village' && Math.hypot(victim.x, victim.z) < 9) return false;
+      return attacker.empire !== victim.empire;
+    }
     return true;
   }
 

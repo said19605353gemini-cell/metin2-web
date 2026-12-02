@@ -9,7 +9,14 @@ export interface LoadedClassRig {
   clips: {
     idle: THREE.AnimationClip | null;
     run: THREE.AnimationClip | null;
-    attack: THREE.AnimationClip | null;
+    combo1: THREE.AnimationClip | null;
+    combo2: THREE.AnimationClip | null;
+    combo3: THREE.AnimationClip | null;
+    combo4: THREE.AnimationClip | null;
+    skill1: THREE.AnimationClip | null;
+    skill2: THREE.AnimationClip | null;
+    skill3: THREE.AnimationClip | null;
+    skill4: THREE.AnimationClip | null;
   };
 }
 
@@ -22,8 +29,8 @@ export interface LoadedBuildings {
 }
 
 const TEXTURE_MAP: Record<string, string> = {
-  'warrior_4_1.png': './assets/models/warrior/warrior_4_1.png',
-  'warrior_face.png': './assets/models/warrior/warrior_face.png',
+  't_warrior_4_1.png': './assets/models/warrior/T_Warrior_4_1.png',
+  't_warrior_face.png': './assets/models/warrior/T_Warrior_Face.png',
   't_assassin_4_1.png': './assets/models/assassin/T_Assassin_4_1.png',
   't_assassin_face.png': './assets/models/assassin/T_Assassin_Face.png',
   't_sura_4_1.png': './assets/models/sura/T_Sura_4_1.png',
@@ -167,10 +174,17 @@ export class AssetLoader {
         const scaleFactor = computeNormalizedScale(baseModel, 2.35);
         const baseRootQuat = baseModel.quaternion.clone();
 
-        const [idle, run, attack] = await Promise.all([
+        const [idle, run, combo1, combo2, combo3, combo4, skill1, skill2, skill3, skill4] = await Promise.all([
           this.loadAnimClip(`${folder}/wait.fbx`, baseRootQuat),
           this.loadAnimClip(`${folder}/run.fbx`, baseRootQuat),
-          this.loadAnimClip(`${folder}/combo1.fbx`, baseRootQuat)
+          this.loadAnimClip(`${folder}/combo1.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/combo2.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/combo3.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/combo4.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/skill1.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/skill2.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/skill3.fbx`, baseRootQuat),
+          this.loadAnimClip(`${folder}/skill4.fbx`, baseRootQuat)
         ]);
 
         const rig: LoadedClassRig = {
@@ -179,7 +193,14 @@ export class AssetLoader {
           clips: {
             idle: idle || (baseModel.animations[0] ?? null),
             run,
-            attack
+            combo1,
+            combo2,
+            combo3,
+            combo4,
+            skill1,
+            skill2,
+            skill3,
+            skill4
           }
         };
         this.classRigs.set(classId, rig);

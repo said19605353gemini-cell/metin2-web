@@ -11,6 +11,8 @@ import {
   NetPlayerState
 } from '../types';
 
+type ClipKey = 'idle' | 'run' | 'combo1' | 'combo2' | 'combo3' | 'combo4' | 'skill1' | 'skill2' | 'skill3' | 'skill4';
+
 interface VisualPlayer {
   id: string;
   classId: ClassId;
@@ -20,12 +22,8 @@ interface VisualPlayer {
   fbxLoaded: boolean;
   fbxPending: boolean;
   mixer: THREE.AnimationMixer | null;
-  actions: {
-    idle: THREE.AnimationAction | null;
-    run: THREE.AnimationAction | null;
-    attack: THREE.AnimationAction | null;
-  };
-  currentClip: 'idle' | 'run' | 'attack';
+  actions: Record<ClipKey, THREE.AnimationAction | null>;
+  currentClip: ClipKey;
   empireRing: THREE.Mesh;
   auraRing: THREE.Mesh;
   weaponGlow: THREE.Mesh;
@@ -417,11 +415,13 @@ export class SceneRenderer {
         vp.modelWrap.rotation.y = p.yaw;
       }
 
-      if (p.anim === 'attack' || p.anim === 'skill') {
+      if (p.anim !== 'idle' && p.anim !== 'run' && p.anim !== 'dead') {
         if (p.animSeq !== vp.lastAnimSeq) {
           vp.lastAnimSeq = p.animSeq;
-          vp.attackFlashUntil = performance.now() + 380;
-          this.playPlayerClip(vp, 'attack', true);
+          const act = vp.actions[p.anim] || vp.actions.combo1;
+          const durMs = act ? Math.min(1800, Math.max(420, act.getClip().duration * 880)) : 500;
+          vp.attackFlashUntil = performance.now() + durMs;
+          this.playPlayerClip(vp, p.anim, true);
         }
       } else if (p.anim === 'run') {
         if (performance.now() > vp.attackFlashUntil) {
@@ -555,7 +555,18 @@ export class SceneRenderer {
       fbxLoaded: false,
       fbxPending: true,
       mixer: null,
-      actions: { idle: null, run: null, attack: null },
+      actions: {
+        idle: null,
+        run: null,
+        combo1: null,
+        combo2: null,
+        combo3: null,
+        combo4: null,
+        skill1: null,
+        skill2: null,
+        skill3: null,
+        skill4: null
+      },
       currentClip: 'idle',
       empireRing,
       auraRing,
@@ -594,10 +605,15 @@ export class SceneRenderer {
     if (rig.clips.run) {
       vp.actions.run = mixer.clipAction(rig.clips.run);
     }
-    if (rig.clips.attack) {
-      vp.actions.attack = mixer.clipAction(rig.clips.attack);
-      vp.actions.attack.setLoop(THREE.LoopOnce, 1);
-      vp.actions.attack.clampWhenFinished = false;
+    const oneShotKeys: ClipKey[] = ['combo1', 'combo2', 'combo3', 'combo4', 'skill1', 'skill2', 'skill3', 'skill4'];
+    for (const k of oneShotKeys) {
+      const clip = rig.clips[k];
+      if (clip) {
+        const act = mixer.clipAction(clip);
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = false;
+        vp.actions[k] = act;
+      }
     }
 
     // Attach real Metin2 sword to equip_right_hand / equip_right bone if available
@@ -617,18 +633,18 @@ export class SceneRenderer {
     }
   }
 
-  private playPlayerClip(vp: VisualPlayer, target: 'idle' | 'run' | 'attack', forceRestart: boolean): void {
+  private playPlayerClip(vp: VisualPlayer, target: ClipKey, forceRestart: boolean): void {
     if (!vp.mixer || !vp.fbxLoaded) return;
     if (vp.currentClip === target && !forceRestart) return;
 
-    const nextAct = vp.actions[target] || vp.actions.idle;
+    const nextAct = vp.actions[target] || vp.actions.combo1 || vp.actions.idle;
     const prevAct = vp.actions[vp.currentClip];
     if (!nextAct) return;
 
     if (prevAct && prevAct !== nextAct) {
-      prevAct.fadeOut(0.12);
+      prevAct.fadeOut(0.1);
     }
-    nextAct.reset().fadeIn(0.1).play();
+    nextAct.reset().fadeIn(0.08).play();
     vp.currentClip = target;
   }
 

@@ -73,6 +73,8 @@ class Metin2WebApp {
   private localAnim: AnimState = 'idle';
   private localAnimSeq = 0;
   private localAttackAnimUntil = 0;
+  private comboStep: 1 | 2 | 3 | 4 = 1;
+  private lastComboAt = 0;
   private localAuraUntil = 0;
   private localAuraColor: string | null = null;
   private localCooldowns: Record<number, number> = {};
@@ -811,7 +813,7 @@ class Metin2WebApp {
   private startSoloSession(): void {
     if (!this.profile) return;
     this.currentMapId = 'jinno_village';
-    this.currentPvpMode = 'peace';
+    this.currentPvpMode = 'free';
     this.currentRoomName = `${this.profile.username} CH`;
     this.currentRoomPassword = '';
     this.maxRoomPlayers = 8;
@@ -1092,12 +1094,19 @@ class Metin2WebApp {
   private triggerBasicAttack(): void {
     if (this.activeScreen !== 'game' || this.localHp <= 0) return;
     const now = performance.now();
-    if (now < this.localAttackAnimUntil - 40) return;
+    if (now < this.localAttackAnimUntil - 60) return;
 
-    this.localAttackAnimUntil = now + 380;
-    this.localAnim = 'attack';
+    if (now - this.lastComboAt < 1350) {
+      this.comboStep = ((this.comboStep % 4) + 1) as 1 | 2 | 3 | 4;
+    } else {
+      this.comboStep = 1;
+    }
+    this.lastComboAt = now;
+
+    this.localAttackAnimUntil = now + 440;
+    this.localAnim = `combo${this.comboStep}` as AnimState;
     this.localAnimSeq++;
-    this.audio.playSlash(false);
+    this.audio.playSlash(this.comboStep === 4);
 
     // Face target if selected & nearby
     this.faceSelectedTargetIfClose(9);
@@ -1130,8 +1139,8 @@ class Metin2WebApp {
 
     this.localSp = Math.max(0, this.localSp - skill.spCost);
     this.localCooldowns[slot] = now + skill.cooldownMs;
-    this.localAttackAnimUntil = performance.now() + 420;
-    this.localAnim = 'skill';
+    this.localAttackAnimUntil = performance.now() + 920;
+    this.localAnim = `skill${slot}` as AnimState;
     this.localAnimSeq++;
 
     if (skill.kind === 'buff') {
@@ -1202,12 +1211,14 @@ class Metin2WebApp {
   }
 
   private cycleNearestTarget(): void {
-    const alive = this.latestSnapshot.mobs
-      .filter((m) => m.hp > 0)
-      .sort((a, b) => Math.hypot(a.x - this.localX, a.z - this.localZ) - Math.hypot(b.x - this.localX, b.z - this.localZ));
-    if (alive.length === 0) return;
-    const curIdx = alive.findIndex((m) => m.id === this.selectedTargetId);
-    const next = alive[(curIdx + 1) % alive.length];
+    const myId = this.mesh.getMyId();
+    const candidates: { id: string; x: number; z: number }[] = [
+      ...this.latestSnapshot.mobs.filter((m) => m.hp > 0),
+      ...this.latestSnapshot.players.filter((p) => p.id !== myId && p.hp > 0)
+    ].sort((a, b) => Math.hypot(a.x - this.localX, a.z - this.localZ) - Math.hypot(b.x - this.localX, b.z - this.localZ));
+    if (candidates.length === 0) return;
+    const curIdx = candidates.findIndex((c) => c.id === this.selectedTargetId);
+    const next = candidates[(curIdx + 1) % candidates.length];
     this.selectedTargetId = next.id;
     this.updateTargetHud();
   }

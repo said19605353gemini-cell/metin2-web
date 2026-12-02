@@ -2,7 +2,18 @@ export type ClassId = 'warrior' | 'assassin' | 'sura' | 'shaman';
 export type EmpireId = 'shinsoo' | 'chunjo' | 'jinno';
 export type MapId = 'jinno_village' | 'valley' | 'arena';
 export type RoomPvpMode = 'peace' | 'empire' | 'free';
-export type AnimState = 'idle' | 'run' | 'attack' | 'skill' | 'dead';
+export type AnimState =
+  | 'idle'
+  | 'run'
+  | 'combo1'
+  | 'combo2'
+  | 'combo3'
+  | 'combo4'
+  | 'skill1'
+  | 'skill2'
+  | 'skill3'
+  | 'skill4'
+  | 'dead';
 
 export interface PlayerStats {
   vit: number;

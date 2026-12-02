@@ -279,7 +279,7 @@ export const MAPS: Record<
   jinno_village: {
     id: 'jinno_village',
     name: '1. Köy (Pyungmoo)',
-    subtitle: 'Meydan, evler, yabani hayvanlar ve Savaş Metini',
+    subtitle: 'Oyuncu Meydanı, Düello ve Sohbet (Hayvan/Metin Yok)',
     groundTexture: './assets/terrain/grass.png',
     stoneTexture: './assets/terrain/tile.png',
     skyColor: 0x1d2b3a,
