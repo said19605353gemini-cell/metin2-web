@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Metin2 Web — WebRTC Odalı 3D Online Arena</title>
+</head>
+<body>
+  <!-- Global Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-crest">龍</span>
+        <span class="brand-title">METİN2 WEB</span>
+        <span id="badge-ch" class="pill gold hidden">CH1</span>
+        <span id="badge-ping" class="pill hidden">-- ms</span>
+      </div>
+      <div id="room-invite-pill" class="invite-pill hidden">
+        <span>Oda: <strong id="topbar-room-code">------</strong></span>
+        <button type="button" id="btn-copy-invite" class="btn-mini">🔗 Davet Kopyala</button>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="user-pill" class="user-pill hidden"></span>
+      <button type="button" id="btn-hud-stats" class="btn hidden">📊 Statü (C)</button>
+      <button type="button" id="btn-hud-inv" class="btn hidden">🎒 Envanter / Demirci (I)</button>
+      <button type="button" id="btn-hud-room" class="btn hidden">🏰 Oda & PvP (ESC)</button>
+      <button type="button" id="btn-mute" class="btn">🔊 Ses: Açık</button>
+      <button type="button" id="btn-debug" class="btn">🛠️ WebRTC Log</button>
+      <button type="button" id="btn-leave-room" class="btn danger hidden">🚪 Odadan Çık</button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: AUTH / CHARACTER SETUP -->
+  <section id="view-auth" class="screen">
+    <div class="auth-layout">
+      <div class="panel-card auth-side">
+        <div class="card-head">
+          <h2>🏆 Ejderha Tanrısı Sıralaması</h2>
+          <button type="button" id="btn-refresh-leaders" class="btn-mini">↻ Yenile</button>
+        </div>
+        <div class="table-wrap">
+          <table class="m2-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Savaşçı</th>
+                <th>Krallık</th>
+                <th>Lv</th>
+                <th>Metin</th>
+              </tr>
+            </thead>
+            <tbody id="auth-leaderboard-body">
+              <tr><td colspan="5" class="muted">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="sub-head">💬 Genel Köy Sohbeti</h3>
+        <div id="auth-global-chat" class="chat-feed small"></div>
+      </div>
+
+      <div class="panel-card auth-main">
+        <div class="m2-logo-banner">
+          <div class="m2-logo-sub">TARAYICI TABANLI • WEBRTC P2P • FIREBASE</div>
+          <h1>METİN2 WEB ARENA</h1>
+          <p>Üç krallığın kadim topraklarında WebRTC odaları kur, arkadaşlarınla Metin taşları kır, ekipmanını +9'a bas ve düelloya çık.</p>
+        </div>
+
+        <div class="form-row">
+          <label for="input-username">Karakter Adı</label>
+          <input id="input-username" type="text" maxlength="20" placeholder="Örn: EjderSavascisi" autocomplete="username" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-password">Hesap Şifresi <span id="auth-lock-hint" class="muted">(İsteğe bağlı — karakterini korur)</span></label>
+          <input id="input-password" type="password" maxlength="32" placeholder="Boş bırakabilir veya şifre belirleyebilirsin" autocomplete="current-password" />
+        </div>
+
+        <div class="form-row">
+          <label>Krallık (Bayrak) Seçimi</label>
+          <div class="empire-grid" id="empire-picker">
+            <button type="button" class="choice-btn empire shinsoo active" data-empire="shinsoo">
+              <span class="dot red"></span>
+              <strong>Shinsoo</strong>
+              <small>Kırmızı Bayrak</small>
+            </button>
+            <button type="button" class="choice-btn empire chunjo" data-empire="chunjo">
+              <span class="dot yellow"></span>
+              <strong>Chunjo</strong>
+              <small>Sarı Bayrak</small>
+            </button>
+            <button type="button" class="choice-btn empire jinno" data-empire="jinno">
+              <span class="dot blue"></span>
+              <strong>Jinno</strong>
+              <small>Mavi Bayrak</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Sınıf (Karakter) Seçimi</label>
+          <div class="class-grid" id="class-picker">
+            <button type="button" class="choice-btn class-card active" data-class="warrior">
+              <strong>⚔️ Savaşçı</strong>
+              <small>Hava Kılıcı • Kılıç Çevirme</small>
+            </button>
+            <button type="button" class="choice-btn class-card" data-class="assassin">
+              <strong>🗡️ Ninja</strong>
+              <small>Suikast • Bıçak Çevirme</small>
+            </button>
+            <button type="button" class="choice-btn class-card" data-class="sura">
+              <strong>🔮 Sura</strong>
+              <small>Büyülü Keskinlik • Karanlık Küre</small>
+            </button>
+            <button type="button" class="choice-btn class-card" data-class="shaman">
+              <strong>🐉 Şaman</strong>
+              <small>Ejderha Kükremesi • İyileştirme</small>
+            </button>
+          </div>
+        </div>
+
+        <div id="auth-error" class="error-box hidden"></div>
+
+        <div class="btn-row">
+          <button type="button" id="btn-login-enter" class="btn primary big">⚔️ Oyuna Giriş Yap</button>
+          <button type="button" id="btn-guest-enter" class="btn big">👤 Misafir Girişi</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: LOBBY / WEBRTC ROOMS -->
+  <section id="view-lobby" class="screen hidden">
+    <div class="lobby-header panel-card">
+      <div class="hero-summary">
+        <div id="lobby-hero-title" class="hero-title">Savasci — Lv.1 Savaşçı</div>
+        <div id="lobby-hero-meta" class="hero-meta">Shinsoo • 500 Yang • 0 Metin</div>
+      </div>
+      <div class="lobby-actions">
+        <button type="button" id="btn-solo-start" class="btn">🗡️ Tek Oyunculu CH</button>
+        <button type="button" id="btn-open-create-room" class="btn primary">🌐 WebRTC Oda Kur</button>
+        <div class="join-code-wrap">
+          <input id="input-join-code" type="text" maxlength="24" placeholder="Oda Kodu / Link" />
+          <button type="button" id="btn-join-code" class="btn gold">Katıl</button>
+        </div>
+        <button type="button" id="btn-logout" class="btn danger">Çıkış</button>
+      </div>
+    </div>
+
+    <div class="lobby-layout">
+      <div class="panel-card lobby-rooms-card">
+        <div class="card-head">
+          <h2>🏰 Aktif WebRTC Odaları (Firebase)</h2>
+          <div class="head-tools">
+            <span id="firebase-status-pill" class="pill">Firebase: Kontrol ediliyor...</span>
+            <button type="button" id="btn-refresh-rooms" class="btn-mini">↻ Yenile</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="m2-table">
+            <thead>
+              <tr>
+                <th>Kod</th>
+                <th>Oda Adı</th>
+                <th>Harita</th>
+                <th>Mod</th>
+                <th>Kurucu</th>
+                <th>Oyuncu</th>
+                <th>İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="rooms-table-body">
+              <tr><td colspan="7" class="muted">Odalar yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-card lobby-chat-card">
+        <div class="card-head">
+          <h2>💬 Genel Lobi Sohbeti</h2>
+        </div>
+        <div id="lobby-global-chat" class="chat-feed"></div>
+        <form id="form-lobby-chat" class="chat-input-row">
+          <input id="input-lobby-chat" type="text" maxlength="160" placeholder="Tüm oyunculara yaz..." />
+          <button type="submit" class="btn primary">Gönder</button>
+        </form>
+        <div class="controls-mini">
+          <strong>Kontroller:</strong> <code>WASD</code> / Tıkla Yürü • <code>Sağ Sürükle</code> Kamera • <code>Space</code> Saldır • <code>1-4</code> Skill • <code>5-6</code> İksir • <code>Z</code> Topla • <code>Tab</code> Hedef Seç
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: 3D METIN2 WORLD -->
+  <section id="view-game" class="screen game-screen hidden">
+    <canvas id="game-canvas"></canvas>
+    <div id="labels-layer"></div>
+
+    <!-- Target Bar -->
+    <div id="target-hud" class="target-hud hidden">
+      <div class="target-name-row">
+        <span id="target-name">Yabani Köpek</span>
+        <span id="target-lv">Lv.1</span>
+      </div>
+      <div class="target-bar-track">
+        <div id="target-hp-fill" class="target-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Minimap & Coordinates -->
+    <div class="minimap-panel">
+      <div class="minimap-title">
+        <span id="minimap-map-name">1. Köy</span>
+        <span id="minimap-coords">0, 0</span>
+      </div>
+      <canvas id="minimap-canvas" width="150" height="150"></canvas>
+      <div class="minimap-footer">
+        <span id="minimap-pvp-badge" class="pill-sm">Barış (PvM)</span>
+        <button type="button" id="btn-solo-go-online" class="btn-mini gold hidden">🌐 Odayı Online Aç</button>
+      </div>
+    </div>
+
+    <!-- In-Room Chat -->
+    <div class="game-chat-panel">
+      <div id="game-chat-feed" class="game-chat-feed"></div>
+      <form id="form-game-chat" class="game-chat-form">
+        <input id="input-game-chat" type="text" maxlength="160" placeholder="Enter: Oda sohbetine yaz..." />
+        <button type="submit" class="btn-mini primary">Gönder</button>
+      </form>
+    </div>
+
+    <!-- Classic Metin2 Bottom HUD -->
+    <div class="bottom-hud">
+      <div class="hud-vitals">
+        <div class="hud-lv-badge">Lv.<span id="hud-level">1</span></div>
+        <div class="hud-bars">
+          <div class="stat-bar hp">
+            <span>HP</span>
+            <div class="track"><i id="hud-hp-fill" style="width:100%"></i></div>
+            <strong id="hud-hp-text">900 / 900</strong>
+          </div>
+          <div class="stat-bar sp">
+            <span>SP</span>
+            <div class="track"><i id="hud-sp-fill" style="width:100%"></i></div>
+            <strong id="hud-sp-text">280 / 280</strong>
+          </div>
+          <div class="stat-bar exp">
+            <span>EXP</span>
+            <div class="track"><i id="hud-exp-fill" style="width:0%"></i></div>
+            <strong id="hud-exp-text">0%</strong>
+          </div>
+        </div>
+        <div class="hud-yang">💰 <span id="hud-yang">500</span> Yang</div>
+      </div>
+
+      <div class="skill-bar">
+        <button type="button" class="skill-slot" data-slot="1" id="skill-btn-1">
+          <span class="key">1</span>
+          <span class="sk-name" id="skill-name-1">Hava Kılıcı</span>
+          <span class="cd-overlay hidden" id="skill-cd-1"></span>
+        </button>
+        <button type="button" class="skill-slot" data-slot="2" id="skill-btn-2">
+          <span class="key">2</span>
+          <span class="sk-name" id="skill-name-2">Kılıç Çevirme</span>
+          <span class="cd-overlay hidden" id="skill-cd-2"></span>
+        </button>
+        <button type="button" class="skill-slot" data-slot="3" id="skill-btn-3">
+          <span class="key">3</span>
+          <span class="sk-name" id="skill-name-3">Üç Yönlü</span>
+          <span class="cd-overlay hidden" id="skill-cd-3"></span>
+        </button>
+        <button type="button" class="skill-slot" data-slot="4" id="skill-btn-4">
+          <span class="key">4</span>
+          <span class="sk-name" id="skill-name-4">Hamle</span>
+          <span class="cd-overlay hidden" id="skill-cd-4"></span>
+        </button>
+        <button type="button" class="skill-slot potion red" id="btn-pot-red">
+          <span class="key">5</span>
+          <span class="sk-name">K. İksir</span>
+          <span class="qty" id="qty-pot-red">12</span>
+        </button>
+        <button type="button" class="skill-slot potion blue" id="btn-pot-blue">
+          <span class="key">6</span>
+          <span class="sk-name">M. İksir</span>
+          <span class="qty" id="qty-pot-blue">8</span>
+        </button>
+      </div>
+
+      <div class="hud-quick-actions">
+        <button type="button" id="btn-quick-attack" class="btn primary">⚔️ Saldır (Space)</button>
+        <button type="button" id="btn-quick-loot" class="btn gold">✨ Topla (Z)</button>
+        <button type="button" id="btn-quick-target" class="btn">🎯 Hedef (Tab)</button>
+      </div>
+    </div>
+
+    <!-- Death Overlay -->
+    <div id="death-overlay" class="death-overlay hidden">
+      <div class="death-card">
+        <h2>💀 Yere Yığıldın!</h2>
+        <p>Ejderha Tanrısı'nın korumasıyla köy meydanında yeniden doğabilirsin.</p>
+        <button type="button" id="btn-respawn" class="btn primary big">🔥 Yeniden Doğ</button>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Joystick -->
+    <div id="mobile-touch-ui" class="mobile-touch-ui hidden">
+      <div id="touch-joystick" class="touch-joystick">
+        <div id="touch-knob" class="touch-knob"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL: CREATE ROOM -->
+  <div id="modal-create-room" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🌐 Yeni WebRTC Odası Kur</h3>
+        <button type="button" class="btn-mini close-modal" data-close="modal-create-room">✕</button>
+      </div>
+      <div class="form-row">
+        <label for="create-room-name">Oda Adı</label>
+        <input id="create-room-name" type="text" maxlength="36" value="CH1 Metin Avcıları" />
+      </div>
+      <div class="form-row">
+        <label for="create-room-map">Harita</label>
+        <select id="create-room-map">
+          <option value="jinno_village">1. Köy (Pyungmoo) — Başlangıç & Savaş Metini</option>
+          <option value="valley">Seungryong Vadisi — Orklar & Karanlık Metin</option>
+          <option value="arena">Krallık Düello Arenası — PvP & Boss</option>
+        </select>
+      </div>
+      <div class="form-row two-col">
+        <div>
+          <label for="create-room-pvp">PvP Modu</label>
+          <select id="create-room-pvp">
+            <option value="peace">Barış (PvM Yardımlaşma)</option>
+            <option value="empire">Krallık Savaşı (Bayrak PvP)</option>
+            <option value="free">Serbest (Herkes PvP)</option>
+          </select>
+        </div>
+        <div>
+          <label for="create-room-max">Maks. Oyuncu</label>
+          <select id="create-room-max">
+            <option value="4">4 Oyuncu</option>
+            <option value="8" selected>8 Oyuncu</option>
+            <option value="12">12 Oyuncu</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="create-room-pass">Oda Şifresi (Opsiyonel)</label>
+        <input id="create-room-pass" type="password" maxlength="20" placeholder="Açık oda için boş bırak" />
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-confirm-create-room" class="btn primary">🚀 Odayı Aç & Başla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHARACTER STATS (C) -->
+  <div id="modal-stats" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📊 Karakter & Statü Penceresi</h3>
+        <button type="button" class="btn-mini close-modal" data-close="modal-stats">✕</button>
+      </div>
+      <div id="stats-summary" class="stats-summary"></div>
+      <div class="stat-points-banner">Kalan Statü Puanı: <strong id="stats-avail-points">0</strong></div>
+      <div class="stats-rows">
+        <div class="stat-alloc-row"><span>❤️ VIT (Canlılık / HP & Savunma)</span><strong id="val-vit">5</strong><button type="button" class="btn-mini primary" data-stat="vit">+1</button></div>
+        <div class="stat-alloc-row"><span>🔮 INT (Zeka / SP & Büyü)</span><strong id="val-int">5</strong><button type="button" class="btn-mini primary" data-stat="int">+1</button></div>
+        <div class="stat-alloc-row"><span>⚔️ STR (Güç / Saldırı)</span><strong id="val-str">5</strong><button type="button" class="btn-mini primary" data-stat="str">+1</button></div>
+        <div class="stat-alloc-row"><span>💨 DEX (Çeviklik / Kritik)</span><strong id="val-dex">5</strong><button type="button" class="btn-mini primary" data-stat="dex">+1</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INVENTORY & BLACKSMITH (I) -->
+  <div id="modal-inventory" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3>🎒 Envanter, Market & Demirci (+0..+9)</h3>
+        <button type="button" class="btn-mini close-modal" data-close="modal-inventory">✕</button>
+      </div>
+      <div class="inv-top-bar">
+        <span>💰 Bakiye: <strong id="inv-yang">500</strong> Yang</span>
+        <div class="shop-btns">
+          <button type="button" id="btn-buy-red" class="btn-mini">🧪 K. İksir Al (+5 / 120 Yang)</button>
+          <button type="button" id="btn-buy-blue" class="btn-mini">💧 M. İksir Al (+5 / 120 Yang)</button>
+        </div>
+      </div>
+      <div id="inventory-list" class="inventory-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ROOM MANAGEMENT (ESC) -->
+  <div id="modal-room" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3>🏰 Oda Oyuncuları & WebRTC Yönetimi</h3>
+        <button type="button" class="btn-mini close-modal" data-close="modal-room">✕</button>
+      </div>
+      <div id="room-admin-controls" class="room-admin-controls">
+        <div class="two-col">
+          <div>
+            <label for="room-pvp-select">Oda PvP Modu</label>
+            <select id="room-pvp-select">
+              <option value="peace">Barış (PvM)</option>
+              <option value="empire">Krallık Savaşı</option>
+              <option value="free">Serbest (PvP)</option>
+            </select>
+          </div>
+          <div class="admin-action-btns">
+            <button type="button" id="btn-spawn-metin" class="btn gold">☄️ Metin Taşı Düşür</button>
+            <button type="button" id="btn-heal-all" class="btn">💚 Herkesi İyileştir</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="m2-table">
+          <thead>
+            <tr>
+              <th>Oyuncu</th>
+              <th>Sınıf</th>
+              <th>Krallık</th>
+              <th>Lv</th>
+              <th>Ping</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="room-players-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEBUG & FIREBASE -->
+  <div id="modal-debug" class="modal-backdrop hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3>🛠️ WebRTC & Firebase Sinyalleşme Günlüğü</h3>
+        <button type="button" class="btn-mini close-modal" data-close="modal-debug">✕</button>
+      </div>
+      <div class="form-row">
+        <label for="debug-firebase-url">Firebase Realtime Database URL</label>
+        <div class="join-code-wrap">
+          <input id="debug-firebase-url" type="text" />
+          <button type="button" id="btn-save-firebase-url" class="btn primary">Kaydet</button>
+          <button type="button" id="btn-reset-firebase-url" class="btn">Varsayılan</button>
+        </div>
+      </div>
+      <div id="debug-log-box" class="debug-log-box"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

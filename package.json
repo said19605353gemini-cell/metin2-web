@@ -1,0 +1,20 @@
+{
+  "name": "metin2-web-p2p",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WebRTC odali, Firebase sinyalleşmeli ve GitHub Pages uyumlu 3D Metin2 web oyunu",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

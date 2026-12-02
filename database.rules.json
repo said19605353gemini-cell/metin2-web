@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "mt2_rooms": {
+      ".read": true,
+      "$code": {
+        ".write": true
+      }
+    },
+    "mt2_signaling": {
+      ".read": true,
+      ".write": true
+    },
+    "mt2_profiles": {
+      ".read": true,
+      "$key": {
+        ".write": true
+      }
+    },
+    "mt2_chat": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
